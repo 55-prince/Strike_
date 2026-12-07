@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 
 // Company list with logos
 const companies = [
@@ -16,8 +17,9 @@ const companies = [
 const infiniteScrollData = [...companies, ...companies, ...companies];
 
 export default function FAANGSection() {
+  const navigate = useNavigate();
   return (
-    <section id="faang" className="py-20 bg-[#0d1117] text-white px-4 overflow-hidden">
+    <section id="faang" className="scroll-mt-16 py-20 bg-[#0d1117] text-white px-4 overflow-hidden">
       <div className="max-w-7xl mx-auto text-center mb-12">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -69,7 +71,11 @@ export default function FAANGSection() {
 
       {/* CTA Button */}
       <div className="mt-16 text-center">
-        <button className="bg-blue-600 hover:bg-blue-700 px-10 py-4 rounded-full font-bold text-lg hover:scale-105 transition transform shadow-lg shadow-blue-900/40">
+        <button
+          type="button"
+          onClick={() => navigate("/practice")}
+          className="bg-blue-600 hover:bg-blue-700 px-10 py-4 rounded-full font-bold text-lg hover:scale-105 transition transform shadow-lg shadow-blue-900/40 cursor-pointer"
+        >
           Go Ahead
         </button>
       </div>

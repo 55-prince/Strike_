@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 
 const courses = [
   {
@@ -29,7 +30,7 @@ const courses = [
 
 export default function Courses() {
   return (
-    <section id="courses" className="py-20 bg-[#0d1117] text-white px-4">
+    <section id="courses" className="scroll-mt-16 py-20 bg-[#0d1117] text-white px-4">
       <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -75,9 +76,9 @@ export default function Courses() {
                   <span className="text-gray-500 text-sm flex items-center">
                     ⏱️ {course.duration}
                   </span>
-                  <a href="#" className="text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1">
+                  <Link to="/practice" className="text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1">
                     Explore Course →
-                  </a>
+                  </Link>
                 </div>
               </div>
             </motion.div>

@@ -1,8 +1,18 @@
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 
 export default function Hero() {
+  const navigate = useNavigate();
+
+  const handleLearnMore = () => {
+    const coursesEl = document.getElementById("courses");
+    if (coursesEl) {
+      coursesEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   return (
-    <section id="home" className="min-h-screen flex items-center justify-center bg-[#0d1117] text-white px-4 relative overflow-hidden">
+    <section id="home" className="scroll-mt-16 min-h-screen flex items-center justify-center bg-[#0d1117] text-white px-4 relative overflow-hidden">
       {/* Background Glow */}
       <div className="absolute inset-0 bg-gradient-to-br from-blue-950/30 to-slate-900/20" />
       
@@ -24,10 +34,18 @@ export default function Hero() {
         </p>
         
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <button className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-full font-bold text-lg transition transform hover:scale-105">
+          <button
+            type="button"
+            onClick={() => navigate("/practice")}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-full font-bold text-lg transition transform hover:scale-105 cursor-pointer"
+          >
             Join Us
           </button>
-          <button className="border-2 border-gray-700 text-white px-8 py-4 rounded-full font-bold text-lg hover:bg-gray-800 transition">
+          <button
+            type="button"
+            onClick={handleLearnMore}
+            className="border-2 border-gray-700 text-white px-8 py-4 rounded-full font-bold text-lg hover:bg-gray-800 transition cursor-pointer"
+          >
             Learn More
           </button>
         </div>

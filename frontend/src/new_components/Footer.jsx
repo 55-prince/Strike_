@@ -1,13 +1,27 @@
-import { motion } from "framer-motion";
 import { Github, Twitter, Linkedin, Mail } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
 
+  const platformLinks = [
+    { label: "Home", anchor: "home" },
+    { label: "Practice", path: "/practice" },
+    { label: "Courses", anchor: "courses" },
+    { label: "Articles", anchor: "articles" },
+  ];
+
   const links = {
-    platform: ["Home", "Practice", "Courses", "DSA Sheet", "Quiz"],
     company: ["About Us", "Contact", "Careers", "Blog"],
     legal: ["Terms of Service", "Privacy Policy", "Cookie Policy"]
+  };
+
+  const handleAnchorClick = (e, anchor) => {
+    e.preventDefault();
+    const element = document.getElementById(anchor);
+    if (element) {
+      element.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
 
   return (
@@ -41,9 +55,21 @@ export default function Footer() {
           <div>
             <h4 className="font-bold text-lg mb-4">Platform</h4>
             <ul className="space-y-2 text-gray-400">
-              {links.platform.map((item) => (
-                <li key={item}>
-                  <a href="#" className="hover:text-blue-400 transition-colors">{item}</a>
+              {platformLinks.map((item) => (
+                <li key={item.label}>
+                  {item.path ? (
+                    <Link to={item.path} className="hover:text-blue-400 transition-colors">
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <a
+                      href={`#${item.anchor}`}
+                      onClick={(e) => handleAnchorClick(e, item.anchor)}
+                      className="hover:text-blue-400 transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

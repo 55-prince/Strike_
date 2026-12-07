@@ -1,50 +1,59 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
-import { Link, useLocation } from "react-router-dom"; // Added useLocation
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+
+const navItems = [
+  { name: "Home", type: "scroll", anchor: "home" },
+  { name: "Courses", type: "scroll", anchor: "courses" },
+  { name: "Practice", type: "route", path: "/practice" },
+  { name: "Articles", type: "scroll", anchor: "articles" },
+];
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
-  const location = useLocation(); // Get current path
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useSelector((state) => state.auth);
 
-  // Define navigation items
-  const navItems = [
-    { name: "Home", type: "scroll", anchor: "home" },
-    { name: "Courses", type: "scroll", anchor: "courses" },
-    { name: "Practice", type: "route", path: "/practice" },
-    { name: "Articles", type: "scroll", anchor: "articles" },
-    { name: "Quiz", type: "scroll", anchor: "quiz" },
-    { name: "System Design", type: "scroll", anchor: "system-design" },
-    { name: "Contests", type: "scroll", anchor: "contests" },
-  ];
+  const scrollToAnchor = (anchor) => {
+    const element = document.getElementById(anchor);
+    if (element) {
+      element.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (anchor === "home") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
-  // Helper function to handle clicks
-  const handleNavClick = (item) => {
-    setIsOpen(false); // Close mobile menu if open
+  const handleNavClick = (e, item) => {
+    setIsOpen(false);
 
     if (item.type === "route") {
-      // If it's a route (Practice), just go there
-      // (Link component handles the navigation automatically)
-      return; 
+      return;
     }
 
-    // If it's a scroll anchor:
+    e.preventDefault();
+
     if (location.pathname !== "/") {
-      // If we are NOT on the homepage, go to homepage first, then scroll after a brief delay
-      // We use a timeout to let the page render before scrolling
-      setTimeout(() => {
-        const element = document.getElementById(item.anchor);
-        if (element) {
-          element.scrollIntoView({ behavior: "smooth" });
-        }
-      }, 100);
+      navigate("/");
+      setTimeout(() => scrollToAnchor(item.anchor), 100);
     } else {
-      // If we ARE on the homepage, just scroll
-      const element = document.getElementById(item.anchor);
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth" });
-      }
+      scrollToAnchor(item.anchor);
     }
+  };
+
+  const handleBrandClick = (e) => {
+    setIsOpen(false);
+    if (location.pathname === "/") {
+      e.preventDefault();
+      scrollToAnchor("home");
+    }
+  };
+
+  const handleGetStarted = () => {
+    setIsOpen(false);
+    navigate(isAuthenticated ? "/practice" : "/login");
   };
 
   return (
@@ -52,41 +61,52 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
-          <Link to="/" className="text-2xl font-bold text-white tracking-tight">
+          <Link
+            to="/"
+            onClick={handleBrandClick}
+            className="text-2xl font-bold text-white tracking-tight hover:text-blue-400 transition-colors"
+          >
             STRIKE
           </Link>
-          
+
           {/* Desktop Menu */}
           <div className="hidden md:flex space-x-6">
-            {navItems.map((item) => (
+            {navItems.map((item) =>
               item.type === "route" ? (
                 <Link
                   key={item.name}
                   to={item.path}
-                  className="hover:text-blue-400 transition-colors duration-200"
+                  onClick={() => setIsOpen(false)}
+                  className="hover:text-blue-400 transition-colors duration-200 cursor-pointer"
                 >
                   {item.name}
                 </Link>
               ) : (
                 <a
                   key={item.name}
-                  href={`#${item.anchor}`} // Keep href for basic functionality
-                  onClick={(e) => handleNavClick(item)} // Add smart logic
+                  href={`#${item.anchor}`}
+                  onClick={(e) => handleNavClick(e, item)}
                   className="hover:text-blue-400 transition-colors duration-200 cursor-pointer"
                 >
                   {item.name}
                 </a>
               )
-            ))}
+            )}
           </div>
 
-          <button className="hidden md:block bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded-full font-medium hover:scale-105 transition-all">
+          <button
+            type="button"
+            onClick={handleGetStarted}
+            className="hidden md:block bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded-full font-medium hover:scale-105 transition-all cursor-pointer"
+          >
             Get Started
           </button>
 
           {/* Mobile Menu Button */}
-          <button 
-            className="md:hidden"
+          <button
+            type="button"
+            aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="md:hidden cursor-pointer"
             onClick={() => setIsOpen(!isOpen)}
           >
             {isOpen ? <X size={24} /> : <Menu size={24} />}
@@ -104,7 +124,7 @@ export default function Navbar() {
             className="md:hidden bg-[#161b22]/95 border-t border-gray-800"
           >
             <div className="px-4 py-4 space-y-3">
-              {navItems.map((item) => (
+              {navItems.map((item) =>
                 item.type === "route" ? (
                   <Link
                     key={item.name}
@@ -118,14 +138,18 @@ export default function Navbar() {
                   <a
                     key={item.name}
                     href={`#${item.anchor}`}
-                    onClick={(e) => handleNavClick(item)} // Add smart logic
+                    onClick={(e) => handleNavClick(e, item)}
                     className="block py-2 hover:text-blue-400 transition-colors cursor-pointer"
                   >
                     {item.name}
                   </a>
                 )
-              ))}
-              <button className="w-full bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-full font-medium mt-4">
+              )}
+              <button
+                type="button"
+                onClick={handleGetStarted}
+                className="w-full bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-full font-medium mt-4 cursor-pointer"
+              >
                 Get Started
               </button>
             </div>

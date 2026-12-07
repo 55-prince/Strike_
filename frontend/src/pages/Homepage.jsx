@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom'; // Use Link for internal navigation if needed
-import { Navbar, Hero, Courses, Features, FAANGSection, Mentors, Footer, Testimonials } from '../new_components';
+import { Navbar, Hero, Courses, Articles, Features, FAANGSection, Mentors, Footer, Testimonials } from '../new_components';
 
 
 function Homepage() {
@@ -12,6 +11,7 @@ function Homepage() {
       <div className="pt-16"> {/* Add padding top since navbar is fixed */}
         <Hero />
         <Courses />
+        <Articles />
         <Features />
         <FAANGSection />
         <Mentors />

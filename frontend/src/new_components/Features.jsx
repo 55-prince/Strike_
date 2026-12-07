@@ -25,7 +25,7 @@ const features = [
 
 export default function Features() {
   return (
-    <section id="features" className="py-20 bg-[#0d1117] text-white px-4">
+    <section id="features" className="scroll-mt-16 py-20 bg-[#0d1117] text-white px-4">
       <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
