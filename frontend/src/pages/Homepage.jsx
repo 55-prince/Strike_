@@ -4,7 +4,7 @@ import { Navbar, Hero, Courses, Features, FAANGSection, Mentors, Footer, Testimo
 
 function Homepage() {
   return (
-    <div className="bg-black min-h-screen text-white">
+    <div className="bg-[#0d1117] min-h-screen text-gray-100 font-sans">
       {/* Navbar is fixed, so it stays on top */}
       <Navbar />
       

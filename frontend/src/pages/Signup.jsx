@@ -5,8 +5,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate, NavLink } from 'react-router';
-import { registerUser } from '../authSlice';
+import { useNavigate, NavLink, useLocation } from 'react-router-dom';
+import { registerUser, clearAuthError } from '../authSlice';
 import { User, Mail, Lock, Eye, EyeOff, Code2, ArrowRight, Sparkles, Trophy } from 'lucide-react';
 
 const signupSchema = z.object({
@@ -19,7 +19,9 @@ function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { isAuthenticated, loading } = useSelector((state) => state.auth);
+  const location = useLocation();
+  const { isAuthenticated, loading, error } = useSelector((state) => state.auth);
+  const fromPath = location.state?.from?.pathname || '/';
 
   const {
     register,
@@ -28,12 +30,17 @@ function Signup() {
   } = useForm({ resolver: zodResolver(signupSchema) });
 
   useEffect(() => {
+    dispatch(clearAuthError());
+  }, [dispatch]);
+
+  useEffect(() => {
     if (isAuthenticated) {
-      navigate('/');
+      navigate(fromPath, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, fromPath]);
 
   const onSubmit = (data) => {
+    dispatch(clearAuthError());
     dispatch(registerUser(data));
   };
 
@@ -42,12 +49,12 @@ function Signup() {
 
       {/* Left brand panel */}
       <div className="hidden lg:flex w-1/2 relative overflow-hidden border-r border-zinc-800">
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-violet-600/20 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-fuchsia-600/10 rounded-full blur-3xl" />
+        <div className="absolute -top-24 -right-24 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-80 h-80 bg-cyan-600/10 rounded-full blur-3xl" />
 
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="flex items-center gap-2">
-            <span className="w-9 h-9 rounded-md bg-violet-600 flex items-center justify-center">
+            <span className="w-9 h-9 rounded-md bg-blue-600 flex items-center justify-center">
               <Code2 size={18} className="text-white" />
             </span>
             <span className="text-lg font-bold tracking-wide">STRIKE</span>
@@ -63,7 +70,7 @@ function Signup() {
 
             <div className="grid grid-cols-2 gap-3 max-w-sm">
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-                <Sparkles size={16} className="text-violet-400 mb-2" />
+                <Sparkles size={16} className="text-blue-400 mb-2" />
                 <p className="text-sm text-zinc-300 font-medium">AI hints</p>
                 <p className="text-xs text-zinc-500 mt-0.5">Get unstuck faster</p>
               </div>
@@ -85,7 +92,7 @@ function Signup() {
 
           {/* Mobile brand mark */}
           <div className="lg:hidden flex items-center gap-2 justify-center mb-8">
-            <span className="w-9 h-9 rounded-md bg-violet-600 flex items-center justify-center">
+            <span className="w-9 h-9 rounded-md bg-blue-600 flex items-center justify-center">
               <Code2 size={18} className="text-white" />
             </span>
             <span className="text-lg font-bold tracking-wide">STRIKE</span>
@@ -96,6 +103,12 @@ function Signup() {
             <p className="text-sm text-zinc-500 mt-1">Start solving in under a minute.</p>
           </div>
 
+          {error && (
+            <div className="mb-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-400">
+              {error}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-zinc-400 mb-1.5">First name</label>
@@ -105,7 +118,7 @@ function Signup() {
                   type="text"
                   placeholder="John"
                   className={`w-full bg-zinc-900 border rounded-lg pl-10 pr-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600
-                    focus:outline-none focus:ring-2 focus:ring-violet-500/40 transition-shadow
+                    focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-shadow
                     ${errors.firstName ? 'border-rose-500/60' : 'border-zinc-800'}`}
                   {...register('firstName')}
                 />
@@ -123,7 +136,7 @@ function Signup() {
                   type="email"
                   placeholder="john@example.com"
                   className={`w-full bg-zinc-900 border rounded-lg pl-10 pr-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600
-                    focus:outline-none focus:ring-2 focus:ring-violet-500/40 transition-shadow
+                    focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-shadow
                     ${errors.emailId ? 'border-rose-500/60' : 'border-zinc-800'}`}
                   {...register('emailId')}
                 />
@@ -141,7 +154,7 @@ function Signup() {
                   type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   className={`w-full bg-zinc-900 border rounded-lg pl-10 pr-10 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600
-                    focus:outline-none focus:ring-2 focus:ring-violet-500/40 transition-shadow
+                    focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-shadow
                     ${errors.password ? 'border-rose-500/60' : 'border-zinc-800'}`}
                   {...register('password')}
                 />
@@ -157,13 +170,16 @@ function Signup() {
               {errors.password && (
                 <span className="text-rose-400 text-xs mt-1 block">{errors.password.message}</span>
               )}
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Use 8+ chars with uppercase, lowercase, number, and symbol.
+              </p>
             </div>
 
             <button
               type="submit"
               disabled={loading}
               className="w-full flex items-center justify-center gap-2 mt-2 py-2.5 rounded-lg text-sm font-semibold
-                bg-violet-600 hover:bg-violet-500 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                bg-blue-600 hover:bg-blue-500 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
@@ -181,7 +197,7 @@ function Signup() {
           <div className="text-center mt-6">
             <span className="text-sm text-zinc-500">
               Already have an account?{' '}
-              <NavLink to="/login" className="text-violet-400 hover:text-violet-300 font-medium transition-colors">
+              <NavLink to="/login" className="text-blue-400 hover:text-blue-300 font-medium transition-colors">
                 Log in
               </NavLink>
             </span>

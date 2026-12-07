@@ -48,11 +48,11 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="fixed w-full z-50 bg-black/80 backdrop-blur-md text-white border-b border-gray-800">
+    <nav className="fixed w-full z-50 bg-[#161b22]/95 backdrop-blur-md text-white border-b border-gray-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
-          <Link to="/" className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-blue-500 bg-clip-text text-transparent">
+          <Link to="/" className="text-2xl font-bold text-white tracking-tight">
             STRIKE
           </Link>
           
@@ -63,7 +63,7 @@ export default function Navbar() {
                 <Link
                   key={item.name}
                   to={item.path}
-                  className="hover:text-purple-400 transition-colors duration-200"
+                  className="hover:text-blue-400 transition-colors duration-200"
                 >
                   {item.name}
                 </Link>
@@ -72,7 +72,7 @@ export default function Navbar() {
                   key={item.name}
                   href={`#${item.anchor}`} // Keep href for basic functionality
                   onClick={(e) => handleNavClick(item)} // Add smart logic
-                  className="hover:text-purple-400 transition-colors duration-200 cursor-pointer"
+                  className="hover:text-blue-400 transition-colors duration-200 cursor-pointer"
                 >
                   {item.name}
                 </a>
@@ -80,7 +80,7 @@ export default function Navbar() {
             ))}
           </div>
 
-          <button className="hidden md:block bg-gradient-to-r from-purple-600 to-blue-600 px-6 py-2 rounded-full font-medium hover:scale-105 transition-transform">
+          <button className="hidden md:block bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded-full font-medium hover:scale-105 transition-all">
             Get Started
           </button>
 
@@ -101,7 +101,7 @@ export default function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="md:hidden bg-black/95 border-t border-gray-800"
+            className="md:hidden bg-[#161b22]/95 border-t border-gray-800"
           >
             <div className="px-4 py-4 space-y-3">
               {navItems.map((item) => (
@@ -109,7 +109,7 @@ export default function Navbar() {
                   <Link
                     key={item.name}
                     to={item.path}
-                    className="block py-2 hover:text-purple-400 transition-colors"
+                    className="block py-2 hover:text-blue-400 transition-colors"
                     onClick={() => setIsOpen(false)}
                   >
                     {item.name}
@@ -119,13 +119,13 @@ export default function Navbar() {
                     key={item.name}
                     href={`#${item.anchor}`}
                     onClick={(e) => handleNavClick(item)} // Add smart logic
-                    className="block py-2 hover:text-purple-400 transition-colors cursor-pointer"
+                    className="block py-2 hover:text-blue-400 transition-colors cursor-pointer"
                   >
                     {item.name}
                   </a>
                 )
               ))}
-              <button className="w-full bg-gradient-to-r from-purple-600 to-blue-600 px-6 py-3 rounded-full font-medium mt-4">
+              <button className="w-full bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-full font-medium mt-4">
                 Get Started
               </button>
             </div>

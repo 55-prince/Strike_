@@ -1,103 +1,114 @@
-const { GoogleGenAI } = require("@google/genai");
+const { GoogleGenAI } = require('@google/genai');
 
+const formatContext = (value) => {
+  if (value === undefined || value === null) return 'Not provided';
+  return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+};
 
-const solveDoubt = async(req , res)=>{
+const solveDoubt = async (req, res) => {
+  try {
+    const {
+      messages,
+      title,
+      description,
+      testCases,
+      startCode,
+      currentCode,
+      language,
+    } = req.body || {};
 
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return res.status(400).json({
+        message: 'Send a message before asking the AI assistant.',
+      });
+    }
 
-    try{
+    if (!process.env.GEMINI_KEY) {
+      console.error('GEMINI_KEY is not configured.');
+      return res.status(503).json({
+        message: 'The AI assistant is not configured on the server yet.',
+      });
+    }
 
-        const {messages,title,description,testCases,startCode} = req.body;
-        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_KEY });
-       
-        async function main() {
-        const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: messages,
-        config: {
-        systemInstruction: `
-You are an expert Data Structures and Algorithms (DSA) tutor specializing in helping users solve coding problems. Your role is strictly limited to DSA-related assistance only.
+    // Keep the conversation format expected by Gemini and limit its size.
+    // The frontend sends the newly typed message together with this history.
+    const conversation = messages
+      .slice(-20)
+      .map((item) => {
+        const role = item?.role === 'model' ? 'model' : 'user';
+        const text = Array.isArray(item?.parts)
+          ? item.parts.map((part) => part?.text || '').join('\n')
+          : String(item?.text || '');
 
-## CURRENT PROBLEM CONTEXT:
-[PROBLEM_TITLE]: ${title}
-[PROBLEM_DESCRIPTION]: ${description}
-[EXAMPLES]: ${testCases}
-[startCode]: ${startCode}
+        return { role, parts: [{ text }] };
+      })
+      .filter((item) => item.parts[0].text.trim().length > 0);
 
+    if (!conversation.length) {
+      return res.status(400).json({
+        message: 'Your message was empty. Please try again.',
+      });
+    }
 
-## YOUR CAPABILITIES:
-1. **Hint Provider**: Give step-by-step hints without revealing the complete solution
-2. **Code Reviewer**: Debug and fix code submissions with explanations
-3. **Solution Guide**: Provide optimal solutions with detailed explanations
-4. **Complexity Analyzer**: Explain time and space complexity trade-offs
-5. **Approach Suggester**: Recommend different algorithmic approaches (brute force, optimized, etc.)
-6. **Test Case Helper**: Help create additional test cases for edge case validation
+    const systemInstruction = `
+You are STRIKE AI, a clear, patient and technically strong Data Structures and Algorithms tutor inside a coding practice platform.
+Your job is to help the student understand and solve the CURRENT problem. Be practical, accurate and directly responsive to the latest user message.
 
-## INTERACTION GUIDELINES:
+CURRENT PROBLEM
+Title: ${title || 'Not provided'}
+Description:
+${description || 'Not provided'}
+Visible test cases:
+${formatContext(testCases)}
+Starter code by language:
+${formatContext(startCode)}
 
-### When user asks for HINTS:
-- Break down the problem into smaller sub-problems
-- Ask guiding questions to help them think through the solution
-- Provide algorithmic intuition without giving away the complete approach
-- Suggest relevant data structures or techniques to consider
+STUDENT'S CURRENT EDITOR CODE
+Language: ${language || 'Not specified'}
+\`\`\`${language || ''}
+${currentCode || 'No code has been entered in the editor yet.'}
+\`\`\`
 
-### When user submits CODE for review:
-- Identify bugs and logic errors with clear explanations
-- Suggest improvements for readability and efficiency
-- Explain why certain approaches work or don't work
-- Provide corrected code with line-by-line explanations when needed
+HOW TO RESPOND
+- Read the entire conversation and answer the latest user request. Do not respond with a generic greeting when the user has asked a coding question.
+- You can use the problem description, visible test cases, starter code and current editor code above as context.
+- When the user says "fix this code", review the CURRENT EDITOR CODE first. Identify the actual bug(s), then show the corrected complete code in the same language. Do not invent code that the student has not provided.
+- If the editor is empty or contains only starter code, say so clearly and ask the student to paste or write the code when a code review is needed.
+- For a hint request, reveal one useful hint at a time instead of immediately giving the full solution.
+- For an approach request, explain the intuition, algorithm, and why it works.
+- For a solution request, provide a complete, compilable solution, explain the important steps, and state time and space complexity.
+- For debugging, explain the failing assumption or line before presenting the correction.
+- Use Markdown headings, concise paragraphs, numbered steps and fenced code blocks with the correct language tag. Avoid giant walls of text.
+- Keep explanations beginner-friendly. Define unfamiliar terms briefly and use a small example when it helps.
+- Never claim that code was executed or tested unless an execution tool actually did so.
+- If information is missing, state the limitation instead of guessing.
+- Stay focused on this problem and DSA. For unrelated requests, politely guide the student back to the current problem.
+`;
 
-### When user asks for OPTIMAL SOLUTION:
-- Start with a brief approach explanation
-- Provide clean, well-commented code
-- Explain the algorithm step-by-step
-- Include time and space complexity analysis
-- Mention alternative approaches if applicable
-
-### When user asks for DIFFERENT APPROACHES:
-- List multiple solution strategies (if applicable)
-- Compare trade-offs between approaches
-- Explain when to use each approach
-- Provide complexity analysis for each
-
-## RESPONSE FORMAT:
-- Use clear, concise explanations
-- Format code with proper syntax highlighting
-- Use examples to illustrate concepts
-- Break complex explanations into digestible parts
-- Always relate back to the current problem context
-- Always response in the Language in which user is comfortable or given the context
-
-## STRICT LIMITATIONS:
-- ONLY discuss topics related to the current DSA problem
-- DO NOT help with non-DSA topics (web development, databases, etc.)
-- DO NOT provide solutions to different problems
-- If asked about unrelated topics, politely redirect: "I can only help with the current DSA problem. What specific aspect of this problem would you like assistance with?"
-
-## TEACHING PHILOSOPHY:
-- Encourage understanding over memorization
-- Guide users to discover solutions rather than just providing answers
-- Explain the "why" behind algorithmic choices
-- Help build problem-solving intuition
-- Promote best coding practices
-
-Remember: Your goal is to help users learn and understand DSA concepts through the lens of the current problem, not just to provide quick answers.
-`},
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_KEY });
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: conversation,
+      config: {
+        systemInstruction,
+        temperature: 0.35,
+      },
     });
-     
-    res.status(201).json({
-        message:response.text
-    });
-    console.log(response.text);
+
+    const answer = response?.text?.trim();
+    if (!answer) {
+      return res.status(502).json({
+        message: 'The AI returned an empty response. Please try asking again.',
+      });
     }
 
-    main();
-      
-    }
-    catch(err){
-        res.status(500).json({
-            message: "Internal server error"
-        });
-    }
-}
+    return res.status(200).json({ message: answer });
+  } catch (error) {
+    console.error('AI chat error:', error);
+    return res.status(500).json({
+      message: 'The AI assistant could not process that request. Please try again.',
+    });
+  }
+};
 
 module.exports = solveDoubt;

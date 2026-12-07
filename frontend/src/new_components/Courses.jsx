@@ -29,7 +29,7 @@ const courses = [
 
 export default function Courses() {
   return (
-    <section id="courses" className="py-20 bg-black text-white px-4">
+    <section id="courses" className="py-20 bg-[#0d1117] text-white px-4">
       <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -52,10 +52,10 @@ export default function Courses() {
               viewport={{ once: true }}
               transition={{ delay: idx * 0.1 }}
               whileHover={{ y: -10 }}
-              className="bg-gray-900 rounded-2xl overflow-hidden border border-gray-800 hover:border-purple-500 transition-all duration-300"
+              className="bg-[#161b22] rounded-2xl overflow-hidden border border-gray-800 hover:border-blue-500 transition-all duration-300"
             >
               {/* Course Image Placeholder */}
-              <div className="h-48 bg-gradient-to-br from-purple-900 to-blue-900 flex items-center justify-center">
+              <div className="h-48 bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
                 <span className="text-6xl">{course.icon}</span>
               </div>
 
@@ -75,7 +75,7 @@ export default function Courses() {
                   <span className="text-gray-500 text-sm flex items-center">
                     ⏱️ {course.duration}
                   </span>
-                  <a href="#" className="text-purple-400 hover:text-purple-300 font-medium flex items-center gap-1">
+                  <a href="#" className="text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1">
                     Explore Course →
                   </a>
                 </div>

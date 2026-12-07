@@ -1,11 +1,12 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useForm } from 'react-hook-form';
 import Editor from '@monaco-editor/react';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import axiosClient from "../utils/axiosClient"
-import SubmissionHistory from "../components/SubmissionHistory"
+import axiosClient from "../utils/axiosClient";
+import { logoutUser } from "../authSlice";
+import { clearProblemState, markProblemSolved } from "../store/problemSlice";
+import SubmissionHistory from "../components/SubmissionHistory";
 import ChatAi from '../components/ChatAi';
 import Editorial from '../components/Editorial';
 import {
@@ -13,13 +14,24 @@ import {
   Play, Send, TerminalSquare, ClipboardList,
   CheckCircle2, XCircle, GripVertical,
   Bug, Sparkles, Timer as TimerIcon, RotateCcw,
-  Pause, X, LogOut, UserCircle, Settings, ShieldCheck
+  Pause, X, LogOut, UserCircle, Settings, ShieldCheck,
+  ArrowLeft, AlertCircle, RefreshCw
 } from 'lucide-react';
 
 const langMap = {
   cpp: 'C++',
   java: 'Java',
   javascript: 'JavaScript'
+};
+
+const getStarterCodeForLang = (problemData, lang) => {
+  const startCodeList = Array.isArray(problemData?.startCode) ? problemData.startCode : [];
+  const targetLabel = (langMap[lang] || lang).toLowerCase();
+  const match = startCodeList.find((sc) => {
+    const scLang = String(sc?.language || '').toLowerCase();
+    return scLang === targetLabel || scLang === lang.toLowerCase() || (lang === 'cpp' && scLang === 'c++');
+  });
+  return match?.initialCode || '';
 };
 
 // ChatAI removed from here — it now lives in the top bar (see step 6)
@@ -53,6 +65,7 @@ const formatTime = (totalSeconds) => {
 
 const ProblemPage = () => {
   const [problem, setProblem] = useState(null);
+  const [fetchError, setFetchError] = useState(null);
   const [selectedLanguage, setSelectedLanguage] = useState('cpp');
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -61,20 +74,14 @@ const ProblemPage = () => {
   const [activeLeftTab, setActiveLeftTab] = useState('description');
   const [activeRightTab, setActiveRightTab] = useState('code');
   const editorRef = useRef(null);
-  let { problemId } = useParams();
+  const codeByLangRef = useRef({});
+  const { problemId } = useParams();
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  // TODO: confirm this matches your authSlice's state shape (Redux memory notes
-  // mention an `authChecked` flag, so your slice likely looks like state.auth.user)
   const { user } = useSelector((state) => state.auth);
 
-  const { handleSubmit } = useForm();
-
-  // ---------- 1 & 2: brand button -> navigate to practice page ----------
-  // TODO: replace '/practice' with your actual route from App.jsx.
-  // Based on your file tree, pages/PracticePage.jsx is likely mounted there,
-  // e.g. <Route path="/practice" element={<PracticePage />} />
+  // ---------- 1 & 2: brand / back button -> navigate to practice page ----------
   const goToPracticePage = () => navigate('/practice');
 
   // ---------- 3: profile dropdown ----------
@@ -91,10 +98,10 @@ const ProblemPage = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleLogout = () => {
-    // TODO: replace with your real logout thunk, e.g.:
-    // dispatch(logoutUser());
+  const handleLogout = async () => {
     setProfileOpen(false);
+    await dispatch(logoutUser());
+    dispatch(clearProblemState());
     navigate('/login');
   };
 
@@ -122,6 +129,75 @@ const ProblemPage = () => {
 
   // ---------- 6: AI drawer (moved out of the left tab list) ----------
   const [aiOpen, setAiOpen] = useState(false);
+  const getInitialAiWidth = () => {
+    if (typeof window === 'undefined') return 760;
+    const max = window.innerWidth <= 640 ? window.innerWidth : Math.max(280, window.innerWidth * 0.92);
+    const min = Math.min(420, max);
+    if (window.innerWidth <= 640) return max;
+    const preferred = Math.min(900, Math.max(560, Math.round(window.innerWidth * 0.58)));
+    return Math.min(max, Math.max(min, preferred));
+  };
+  const [aiWidth, setAiWidth] = useState(getInitialAiWidth);
+  const isAiResizing = useRef(false);
+
+  const getAiWidthBounds = useCallback(() => {
+    const max = window.innerWidth <= 640 ? window.innerWidth : Math.max(280, window.innerWidth * 0.92);
+    const min = Math.min(420, max);
+    return { min, max };
+  }, []);
+
+  const startAiResize = useCallback((event) => {
+    event.preventDefault();
+    isAiResizing.current = true;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }, []);
+
+  const handleAiResizeKeyDown = useCallback((event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const { min, max } = getAiWidthBounds();
+    setAiWidth((current) => {
+      if (event.key === 'Home') return min;
+      if (event.key === 'End') return max;
+      // The separator is on the drawer's left edge: ArrowLeft makes it wider.
+      return Math.min(max, Math.max(min, current + (event.key === 'ArrowLeft' ? 32 : -32)));
+    });
+  }, [getAiWidthBounds]);
+
+  useEffect(() => {
+    const handlePointerMove = (event) => {
+      if (!isAiResizing.current) return;
+      const { min, max } = getAiWidthBounds();
+      const nextWidth = window.innerWidth - event.clientX;
+      setAiWidth(Math.min(max, Math.max(min, nextWidth)));
+    };
+
+    const stopAiResize = () => {
+      if (!isAiResizing.current) return;
+      isAiResizing.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    const handleWindowResize = () => {
+      const { min, max } = getAiWidthBounds();
+      setAiWidth((current) => Math.min(max, Math.max(min, current)));
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', stopAiResize);
+    window.addEventListener('pointercancel', stopAiResize);
+    window.addEventListener('resize', handleWindowResize);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', stopAiResize);
+      window.removeEventListener('pointercancel', stopAiResize);
+      window.removeEventListener('resize', handleWindowResize);
+      stopAiResize();
+    };
+  }, [getAiWidthBounds]);
 
   // ---------- Resizable split panel ----------
   const [leftWidth, setLeftWidth] = useState(50);
@@ -155,33 +231,54 @@ const ProblemPage = () => {
     };
   }, []);
 
-  useEffect(() => {
-    const fetchProblem = async () => {
-      setLoading(true);
-      try {
-        const response = await axiosClient.get(`/problem/problemById/${problemId}`);
-        const initialCode = response.data.startCode.find(sc => sc.language === langMap[selectedLanguage]).initialCode;
-        setProblem(response.data);
-        setCode(initialCode);
-        setLoading(false);
-      } catch (error) {
-        console.error('Error fetching problem:', error);
-        setLoading(false);
-      }
-    };
-    fetchProblem();
+  const selectedLangRef = useRef(selectedLanguage);
+  selectedLangRef.current = selectedLanguage;
+
+  const fetchProblem = useCallback(async () => {
+    setLoading(true);
+    setFetchError(null);
+    codeByLangRef.current = {};
+    try {
+      const response = await axiosClient.get(`/problem/problemById/${problemId}`);
+      const problemData = response.data;
+      setProblem(problemData);
+      const activeLang = selectedLangRef.current;
+      const initialCode = getStarterCodeForLang(problemData, activeLang);
+      codeByLangRef.current[activeLang] = initialCode;
+      setCode(initialCode);
+    } catch (error) {
+      console.error('Error fetching problem:', error);
+      setFetchError(
+        error.response?.data?.message ||
+        (typeof error.response?.data === 'string' ? error.response.data : null) ||
+        'Unable to load this problem. Please try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [problemId]);
 
   useEffect(() => {
-    if (problem) {
-      const initialCode = problem.startCode.find(sc => sc.language === langMap[selectedLanguage]).initialCode;
-      setCode(initialCode);
-    }
-  }, [selectedLanguage, problem]);
+    fetchProblem();
+  }, [fetchProblem]);
 
-  const handleEditorChange = (value) => setCode(value || '');
+  const handleEditorChange = (value) => {
+    const nextCode = value || '';
+    codeByLangRef.current[selectedLanguage] = nextCode;
+    setCode(nextCode);
+  };
   const handleEditorDidMount = (editor) => { editorRef.current = editor; };
-  const handleLanguageChange = (language) => setSelectedLanguage(language);
+  const handleLanguageChange = (language) => {
+    codeByLangRef.current[selectedLanguage] = code;
+    setSelectedLanguage(language);
+    if (codeByLangRef.current[language] !== undefined) {
+      setCode(codeByLangRef.current[language]);
+    } else if (problem) {
+      const starter = getStarterCodeForLang(problem, language);
+      codeByLangRef.current[language] = starter;
+      setCode(starter);
+    }
+  };
 
   const handleRun = async () => {
     setLoading(true);
@@ -192,13 +289,16 @@ const ProblemPage = () => {
         language: selectedLanguage
       });
       setRunResult(response.data);
-      setLoading(false);
       setActiveRightTab('testcase');
     } catch (error) {
       console.error('Error running code:', error);
-      setRunResult({ success: false, error: 'Internal server error' });
-      setLoading(false);
+      setRunResult({
+        success: false,
+        error: error.response?.data?.message || 'Unable to execute code. Please try again.'
+      });
       setActiveRightTab('testcase');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -211,13 +311,21 @@ const ProblemPage = () => {
         language: selectedLanguage
       });
       setSubmitResult(response.data);
-      setLoading(false);
+      if (response.data?.accepted && problem) {
+        dispatch(markProblemSolved(problem));
+      }
       setActiveRightTab('result');
     } catch (error) {
       console.error('Error submitting code:', error);
-      setSubmitResult(null);
-      setLoading(false);
+      setSubmitResult({
+        accepted: false,
+        error: error.response?.data?.message || 'Submission failed. Please try again.',
+        passedTestCases: 0,
+        totalTestCases: 0
+      });
       setActiveRightTab('result');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -233,7 +341,35 @@ const ProblemPage = () => {
   if (loading && !problem) {
     return (
       <div className="flex justify-center items-center min-h-screen bg-zinc-950">
-        <span className="loading loading-spinner loading-lg text-violet-500"></span>
+        <span className="loading loading-spinner loading-lg text-blue-500"></span>
+      </div>
+    );
+  }
+
+  if (fetchError && !problem) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 text-center space-y-4">
+          <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
+          <h2 className="text-lg font-semibold">Failed to load problem</h2>
+          <p className="text-sm text-zinc-400">{fetchError}</p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={goToPracticePage}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-sm transition"
+            >
+              <ArrowLeft size={15} /> Back to Problems
+            </button>
+            <button
+              type="button"
+              onClick={fetchProblem}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white transition"
+            >
+              <RefreshCw size={15} /> Retry
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -244,12 +380,12 @@ const ProblemPage = () => {
       <button
         onClick={onClick}
         className={`relative flex items-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors
-          ${active ? 'text-violet-400' : 'text-zinc-400 hover:text-zinc-200'}`}
+          ${active ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'}`}
       >
         <Icon size={15} strokeWidth={2} />
         {tab.label}
         {active && (
-          <span className="absolute left-2 right-2 -bottom-px h-[2px] rounded-full bg-violet-500" />
+          <span className="absolute left-2 right-2 -bottom-px h-[2px] rounded-full bg-blue-500" />
         )}
       </button>
     );
@@ -261,19 +397,30 @@ const ProblemPage = () => {
       {/* ---------------- Top bar ---------------- */}
       <div className="flex items-center justify-between px-4 py-2 border-b border-zinc-800 bg-zinc-900/60 shrink-0 gap-4">
 
-        {/* Left: brand -> navigates to practice/problem list page */}
-        <button
-          onClick={goToPracticePage}
-          className="flex items-center gap-2 shrink-0 group"
-          title="Back to problem list"
-        >
-          <span className="w-7 h-7 rounded-md bg-violet-600 flex items-center justify-center">
-            <Code2 size={16} className="text-white" />
-          </span>
-          <span className="text-sm font-bold tracking-wide text-zinc-100 group-hover:text-violet-400 transition-colors">
-            STRIKE
-          </span>
-        </button>
+        {/* Left: brand & back -> navigates to practice/problem list page */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={goToPracticePage}
+            className="flex items-center gap-2 shrink-0 group"
+            title="Back to problem list"
+          >
+            <span className="w-7 h-7 rounded-md bg-blue-600 flex items-center justify-center">
+              <Code2 size={16} className="text-white" />
+            </span>
+            <span className="text-sm font-bold tracking-wide text-zinc-100 group-hover:text-blue-400 transition-colors">
+              STRIKE
+            </span>
+          </button>
+          <span className="text-zinc-700">/</span>
+          <button
+            type="button"
+            onClick={goToPracticePage}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors"
+          >
+            <ArrowLeft size={14} /> Problems
+          </button>
+        </div>
 
         {/* Middle-right: bug report, AI, timer */}
         <div className="flex items-center gap-2 ml-auto">
@@ -292,7 +439,7 @@ const ProblemPage = () => {
             onClick={() => setAiOpen(true)}
             title="Ask AI"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium
-              text-violet-300 hover:text-white bg-violet-500/10 hover:bg-violet-600 border border-violet-500/30 transition-colors"
+              text-blue-300 hover:text-white bg-blue-500/10 hover:bg-blue-600 border border-blue-500/30 transition-colors"
           >
             <Sparkles size={14} /> Ask AI
           </button>
@@ -321,7 +468,7 @@ const ProblemPage = () => {
           <div className="relative" ref={profileRef}>
             <button
               onClick={() => setProfileOpen((o) => !o)}
-              className="w-8 h-8 rounded-full bg-violet-600 hover:bg-violet-500 flex items-center justify-center text-sm font-semibold text-white transition-colors"
+              className="w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-500 flex items-center justify-center text-sm font-semibold text-white transition-colors"
             >
               {user?.firstName ? user.firstName[0].toUpperCase() : <UserCircle size={18} />}
             </button>
@@ -414,7 +561,7 @@ const ProblemPage = () => {
                             <div key={index} className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
                               <h3 className="text-sm font-semibold mb-3 text-zinc-200">Example {index + 1}</h3>
                               <div className="space-y-2 text-sm font-mono">
-                                <div><span className="text-zinc-500">Input:</span> <span className="text-violet-300">{example.input}</span></div>
+                                <div><span className="text-zinc-500">Input:</span> <span className="text-blue-300">{example.input}</span></div>
                                 <div><span className="text-zinc-500">Output:</span> <span className="text-emerald-300">{example.output}</span></div>
                                 {example.explanation && (
                                   <div className="text-zinc-400 font-sans pt-1">
@@ -434,7 +581,7 @@ const ProblemPage = () => {
                         <ul className="space-y-2">
                           {problem.constraints.map((c, i) => (
                             <li key={i} className="flex items-start gap-2 text-sm">
-                              <span className="text-violet-400 mt-1">•</span>
+                              <span className="text-blue-400 mt-1">•</span>
                               <code className="text-zinc-400">{c}</code>
                             </li>
                           ))}
@@ -451,7 +598,7 @@ const ProblemPage = () => {
                         <div className="px-5 py-4 border-t border-zinc-800">
                           {section === 'Topics' && (
                             <div className="flex flex-wrap gap-2">
-                              {problem.tags?.map((t, i) => (
+                              {(Array.isArray(problem.tags) ? problem.tags : [problem.tags].filter(Boolean)).map((t, i) => (
                                 <span key={i} className="px-2.5 py-1 rounded-md text-xs border border-zinc-700 text-zinc-400">{t}</span>
                               ))}
                             </div>
@@ -459,7 +606,7 @@ const ProblemPage = () => {
                           {section === 'Companies' && (
                             <div className="flex flex-wrap gap-2">
                               {problem.companies?.map((c, i) => (
-                                <span key={i} className="px-2.5 py-1 rounded-md text-xs bg-violet-500/10 text-violet-300 border border-violet-500/20">{c}</span>
+                                <span key={i} className="px-2.5 py-1 rounded-md text-xs bg-blue-500/10 text-blue-300 border border-blue-500/20">{c}</span>
                               ))}
                             </div>
                           )}
@@ -511,9 +658,9 @@ const ProblemPage = () => {
         {/* Divider */}
         <div
           onMouseDown={handleDividerMouseDown}
-          className="w-1.5 shrink-0 cursor-col-resize bg-zinc-800 hover:bg-violet-600/60 active:bg-violet-600 transition-colors relative group flex items-center justify-center"
+          className="w-1.5 shrink-0 cursor-col-resize bg-zinc-800 hover:bg-blue-600/60 active:bg-blue-600 transition-colors relative group flex items-center justify-center"
         >
-          <GripVertical size={12} className="text-zinc-600 group-hover:text-violet-200 absolute" />
+          <GripVertical size={12} className="text-zinc-600 group-hover:text-blue-200 absolute" />
         </div>
 
         {/* Right Panel */}
@@ -539,7 +686,7 @@ const ProblemPage = () => {
                       onClick={() => handleLanguageChange(lang)}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors
                         ${selectedLanguage === lang
-                          ? 'bg-violet-600 text-white'
+                          ? 'bg-blue-600 text-white'
                           : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'}`}
                     >
                       {lang === 'cpp' ? 'C++' : lang === 'javascript' ? 'JavaScript' : 'Java'}
@@ -598,7 +745,7 @@ const ProblemPage = () => {
                       onClick={handleSubmitCode}
                       disabled={loading}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium
-                        bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-50 transition-colors"
+                        bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 transition-colors"
                     >
                       <Send size={14} /> Submit
                     </button>
@@ -635,18 +782,24 @@ const ProblemPage = () => {
                         <h4 className="font-semibold flex items-center gap-2 text-rose-400">
                           <XCircle size={16} /> Error
                         </h4>
-                        <div className="mt-4 space-y-2">
-                          {runResult.testCases.map((tc, i) => (
-                            <div key={i} className="bg-zinc-900/60 border border-zinc-800 p-3 rounded-lg text-xs font-mono">
-                              <div><span className="text-zinc-500">Input:</span> {tc.stdin}</div>
-                              <div><span className="text-zinc-500">Expected:</span> {tc.expected_output}</div>
-                              <div><span className="text-zinc-500">Output:</span> {tc.stdout}</div>
-                              <div className={tc.status_id == 3 ? 'text-emerald-400 mt-1' : 'text-rose-400 mt-1'}>
-                                {tc.status_id == 3 ? '✓ Passed' : '✗ Failed'}
+                        {runResult.error && (
+                          <p className="mt-2 text-xs text-rose-300">{runResult.error}</p>
+                        )}
+                        {Array.isArray(runResult.testCases) && runResult.testCases.length > 0 && (
+                          <div className="mt-4 space-y-2">
+                            {runResult.testCases.map((tc, i) => (
+                              <div key={i} className="bg-zinc-900/60 border border-zinc-800 p-3 rounded-lg text-xs font-mono">
+                                <div><span className="text-zinc-500">Input:</span> {tc.stdin}</div>
+                                <div><span className="text-zinc-500">Expected:</span> {tc.expected_output}</div>
+                                <div><span className="text-zinc-500">Output:</span> {tc.stdout}</div>
+                                {tc.stderr && <div className="text-rose-400 mt-1">{tc.stderr}</div>}
+                                <div className={tc.status_id == 3 ? 'text-emerald-400 mt-1' : 'text-rose-400 mt-1'}>
+                                  {tc.status_id == 3 ? '✓ Passed' : '✗ Failed'}
+                                </div>
                               </div>
-                            </div>
-                          ))}
-                        </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -675,10 +828,10 @@ const ProblemPage = () => {
                     ) : (
                       <div>
                         <h4 className="font-semibold flex items-center gap-2 text-rose-400 text-base">
-                          <XCircle size={18} /> {submitResult.error}
+                          <XCircle size={18} /> {submitResult.error || 'Wrong Answer'}
                         </h4>
                         <div className="mt-3 text-sm text-zinc-400">
-                          <p>Test Cases Passed: {submitResult.passedTestCases}/{submitResult.totalTestCases}</p>
+                          <p>Test Cases Passed: {submitResult.passedTestCases ?? 0}/{submitResult.totalTestCases ?? 0}</p>
                         </div>
                       </div>
                     )}
@@ -694,27 +847,63 @@ const ProblemPage = () => {
 
       {/* ---------------- 6: AI drawer ---------------- */}
       {aiOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="absolute inset-0 bg-black/50"
+        <div className="fixed inset-0 z-[60] flex justify-end">
+          <button
+            type="button"
+            aria-label="Close AI assistant"
+            className="absolute inset-0 cursor-default bg-black/65 backdrop-blur-[2px]"
             onClick={() => setAiOpen(false)}
           />
-          <div className="relative w-full max-w-md h-full bg-zinc-950 border-l border-zinc-800 flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
-              <div className="flex items-center gap-2 text-zinc-100 font-semibold text-sm">
-                <Sparkles size={16} className="text-violet-400" /> Ask AI
+          <aside
+            className="relative flex h-[100dvh] w-full max-w-full flex-col overflow-hidden sm:max-w-[92vw] border-l border-white/10 bg-[#090a0f] shadow-[-24px_0_80px_rgba(0,0,0,0.45)]"
+            style={{ width: `${aiWidth}px` }}
+          >
+            {/* Drag the left edge to widen or narrow STRIKE AI. Keyboard: ← / →, Home / End. */}
+            <div
+              role="separator"
+              aria-label="Resize AI assistant"
+              aria-orientation="vertical"
+              aria-valuemin={Math.round(getAiWidthBounds().min)}
+              aria-valuemax={Math.round(getAiWidthBounds().max)}
+              aria-valuenow={Math.round(aiWidth)}
+              tabIndex={0}
+              title="Drag to resize AI panel. Use arrow keys for fine adjustments."
+              onPointerDown={startAiResize}
+              onKeyDown={handleAiResizeKeyDown}
+              onDoubleClick={() => setAiWidth(getInitialAiWidth())}
+              className="group absolute inset-y-0 left-0 z-30 hidden w-3 -translate-x-1/2 cursor-col-resize touch-none items-center justify-center outline-none sm:flex focus-visible:bg-blue-500/10"
+              style={{ touchAction: 'none' }}
+            >
+              <span className="flex h-14 w-3 items-center justify-center rounded-full border border-white/10 bg-[#171922] text-zinc-500 shadow-lg transition group-hover:border-blue-400/40 group-hover:text-blue-300 group-focus-visible:border-blue-400 group-focus-visible:text-blue-300">
+                <GripVertical size={16} />
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#0d0e15] px-5 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-400/20 bg-blue-500/10 text-blue-300">
+                  <Sparkles size={19} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-semibold tracking-wide text-zinc-100">STRIKE AI</h2>
+                    <span className="rounded-full border border-blue-400/20 bg-blue-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-blue-300">Beta</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-zinc-500">Your personal DSA copilot</p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setAiOpen(false)}
-                className="text-zinc-400 hover:text-zinc-100 transition-colors"
+                aria-label="Close AI assistant"
+                className="ml-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-white/10 hover:text-white"
               >
                 <X size={18} />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              <ChatAi problem={problem}></ChatAi>
+            <div className="min-h-0 flex-1">
+              <ChatAi problem={problem} code={code} language={selectedLanguage} />
             </div>
-          </div>
+          </aside>
         </div>
       )}
     </div>

@@ -34,13 +34,55 @@ const userSchema = new Schema({
     problemSolved:{
         type:[{
             type:Schema.Types.ObjectId,
-            ref:'problem',
-            unique:true
+            ref:'problem'
         }],
+        default: []
     },
     password:{
         type:String,
         required: true
+    },
+    username: {
+        type: String,
+        unique: true,
+        sparse: true,
+        lowercase: true,
+        trim: true,
+        minlength: 3,
+        maxlength: 24,
+        match: /^[a-z0-9_]+$/
+    },
+
+    avatarUrl: {
+        type: String,
+        default: ""
+    },
+
+    bio: {
+        type: String,
+        maxlength: 280,
+        default: ""
+    },
+
+    location: {
+        type: String,
+        default: ""
+    },
+
+    githubUrl: {
+        type: String,
+        default: ""
+    },
+
+    websiteUrl: {
+        type: String,
+        default: ""
+    },
+
+    profileVisibility: {
+        type: String,
+        enum: ['public', 'private'],
+        default: 'public'
     }
 },{
     timestamps:true
@@ -48,7 +90,12 @@ const userSchema = new Schema({
 
 userSchema.post('findOneAndDelete', async function (userInfo) {
     if (userInfo) {
-      await mongoose.model('submission').deleteMany({ userId: userInfo._id });
+      const SubmissionModel = mongoose.models.submission || require('./submission');
+      const UserProfileModel = mongoose.models.userProfile || require('./userProfile');
+      await Promise.all([
+        SubmissionModel.deleteMany({ userId: userInfo._id }),
+        UserProfileModel.deleteOne({ userId: userInfo._id })
+      ]);
     }
 });
 

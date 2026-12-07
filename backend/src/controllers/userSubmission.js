@@ -3,6 +3,46 @@ const Submission = require("../models/submission");
 const User = require("../models/user");
 const { getLanguageById, submitBatch, submitToken } = require("../utils/problemUtility");
 
+// Judge0 returns text fields as Base64 when base64_encoded=true.
+// Decode those response fields before sending them to the React client.
+const decodeJudge0Text = (value) => {
+  if (typeof value !== "string" || value.length === 0) return value;
+
+  const normalized = value.trim();
+  const isBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(normalized);
+  if (!isBase64 || normalized.length === 0) return value;
+
+  try {
+    const decoded = Buffer.from(normalized, "base64").toString("utf8");
+    const roundTrip = Buffer.from(decoded, "utf8").toString("base64");
+    return roundTrip.replace(/=+$/, "") === normalized.replace(/=+$/, "")
+      ? decoded
+      : value;
+  } catch {
+    return value;
+  }
+};
+
+const decodeJudge0Submission = (submission) => {
+  const textFields = [
+    "source_code",
+    "stdin",
+    "expected_output",
+    "stdout",
+    "stderr",
+    "compile_output",
+    "message",
+  ];
+
+  const decoded = { ...submission };
+  for (const field of textFields) {
+    if (typeof decoded[field] === "string") {
+      decoded[field] = decodeJudge0Text(decoded[field]);
+    }
+  }
+  return decoded;
+};
+
 const submitCode = async (req, res) => {
   try {
     const userId = req.result._id;
@@ -20,6 +60,9 @@ const submitCode = async (req, res) => {
 
     // Fetch the problem from database
     const problem = await Problem.findById(problemId);
+    if (!problem) {
+      return res.status(404).json({ message: 'Problem not found' });
+    }
 
     // Store submission first as pending
     const submittedResult = await Submission.create({
@@ -57,15 +100,15 @@ const submitCode = async (req, res) => {
     for (const test of testResult) {
       if (test.status_id == 3) {
         testCasesPassed++;
-        runtime = runtime + parseFloat(test.time);
-        memory = Math.max(memory, test.memory);
+        runtime = runtime + (parseFloat(test.time) || 0);
+        memory = Math.max(memory, Number(test.memory) || 0);
       } else {
         if (test.status_id == 4) {
           status = 'error';
-          errorMessage = test.stderr;
+          errorMessage = decodeJudge0Text(test.stderr || test.compile_output || test.message || "");
         } else {
           status = 'wrong';
-          errorMessage = test.stderr;
+          errorMessage = decodeJudge0Text(test.stderr || test.compile_output || test.message || "");
         }
       }
     }
@@ -80,14 +123,27 @@ const submitCode = async (req, res) => {
     await submittedResult.save();
 
     // Insert problemId into userSchema's problemSolved if not present
-    if (!req.result.problemSolved.includes(problemId)) {
-      req.result.problemSolved.push(problemId);
-      await req.result.save();
-    }
+    // if (!req.result.problemSolved.includes(problemId)) {
+    //   req.result.problemSolved.push(problemId);
+    //   await req.result.save();
+    // }
+
+    if (status === 'accepted') {
+      await User.updateOne(
+          { _id: userId },
+          {
+              $addToSet: {
+                  problemSolved: problemId
+              }
+          }
+      );
+  }
 
     const accepted = (status == 'accepted');
     res.status(201).json({
       accepted,
+      status,
+      error: accepted ? null : (errorMessage || (status === 'error' ? 'Runtime / Compile Error' : 'Wrong Answer')),
       totalTestCases: submittedResult.testCasesTotal,
       passedTestCases: testCasesPassed,
       runtime,
@@ -112,6 +168,9 @@ const runCode = async (req, res) => {
 
     // Fetch the problem from database
     const problem = await Problem.findById(problemId);
+    if (!problem) {
+      return res.status(404).json({ message: 'Problem not found' });
+    }
 
     if (language === 'cpp')
       language = 'c++';
@@ -141,22 +200,26 @@ const runCode = async (req, res) => {
     for (const test of testResult) {
       if (test.status_id == 3) {
         testCasesPassed++;
-        runtime = runtime + parseFloat(test.time);
-        memory = Math.max(memory, test.memory);
+        runtime = runtime + (parseFloat(test.time) || 0);
+        memory = Math.max(memory, Number(test.memory) || 0);
       } else {
         if (test.status_id == 4) {
           status = false;
-          errorMessage = test.stderr;
+          errorMessage = decodeJudge0Text(test.stderr || test.compile_output || test.message || "");
         } else {
           status = false;
-          errorMessage = test.stderr;
+          errorMessage = decodeJudge0Text(test.stderr || test.compile_output || test.message || "");
         }
       }
     }
 
+    // Keep Judge0's status/runtime fields intact, but decode its Base64 text
+    // fields so Testcase UI displays readable input and output instead of Base64.
+    const readableTestCases = testResult.map(decodeJudge0Submission);
+
     res.status(201).json({
       success: status,
-      testCases: testResult,
+      testCases: readableTestCases,
       runtime,
       memory
     });
@@ -169,22 +232,3 @@ const runCode = async (req, res) => {
 module.exports = { submitCode, runCode };
 
 
-//     language_id: 54,
-//     stdin: '2 3',
-//     expected_output: '5',
-//     stdout: '5',
-//     status_id: 3,
-//     created_at: '2025-05-12T16:47:37.239Z',
-//     finished_at: '2025-05-12T16:47:37.695Z',
-//     time: '0.002',
-//     memory: 904,
-//     stderr: null,
-//     token: '611405fa-4f31-44a6-99c8-6f407bc14e73',
-
-
-// User.findByIdUpdate({
-// })
-
-//const user =  User.findById(id)
-// user.firstName = "Mohit";
-// await user.save();

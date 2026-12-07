@@ -57,7 +57,7 @@ export default function Testimonials() {
   const infiniteData = [...testimonials, ...testimonials];
 
   return (
-    <section id="testimonials" className="py-20 bg-black text-white overflow-hidden relative">
+    <section id="testimonials" className="py-20 bg-[#0d1117] text-white overflow-hidden relative">
       <div className="container mx-auto px-4 max-w-[90%]">
         
         {/* Header with Star Icon */}
@@ -78,8 +78,8 @@ export default function Testimonials() {
         {/* Infinite Scroll Container */}
         <div className="relative">
           {/* Fade Gradients on Left and Right */}
-          <div className="absolute left-0 top-0 bottom-0 w-32 bg-gradient-to-r from-black to-transparent z-10 pointer-events-none" />
-          <div className="absolute right-0 top-0 bottom-0 w-32 bg-gradient-to-l from-black to-transparent z-10 pointer-events-none" />
+          <div className="absolute left-0 top-0 bottom-0 w-32 bg-gradient-to-r from-[#0d1117] to-transparent z-10 pointer-events-none" />
+          <div className="absolute right-0 top-0 bottom-0 w-32 bg-gradient-to-l from-[#0d1117] to-transparent z-10 pointer-events-none" />
 
           {/* Row 1: Scroll Left */}
           <motion.div 
@@ -95,7 +95,7 @@ export default function Testimonials() {
           >
             {infiniteData.map((item, idx) => (
               <div key={`row1-${idx}`} className="flex-shrink-0 w-[280px] sm:w-[320px] md:w-[350px] lg:w-[400px] mx-2 sm:mx-3">
-                <div className="border border-gray-800 rounded-xl sm:rounded-2xl p-5 md:p-6 h-full hover:border-gray-700 transition-all duration-300 bg-black/40 backdrop-blur-sm">
+                <div className="border border-gray-800 rounded-xl sm:rounded-2xl p-5 md:p-6 h-full hover:border-gray-700 transition-all duration-300 bg-[#161b22]/80 backdrop-blur-sm">
                   <div className="flex items-center gap-3 mb-4">
                     <div>
                       <h3 className="text-white font-semibold text-sm md:text-lg">{item.name}</h3>
@@ -123,7 +123,7 @@ export default function Testimonials() {
           >
             {infiniteData.map((item, idx) => (
               <div key={`row2-${idx}`} className="flex-shrink-0 w-[280px] sm:w-[320px] md:w-[350px] lg:w-[400px] mx-2 sm:mx-3">
-                <div className="rounded-xl sm:rounded-2xl p-5 md:p-6 h-full border border-zinc-800 hover:border-gray-700 transition-all duration-300 bg-black/40 backdrop-blur-sm">
+                <div className="rounded-xl sm:rounded-2xl p-5 md:p-6 h-full border border-gray-800 hover:border-gray-700 transition-all duration-300 bg-[#161b22]/80 backdrop-blur-sm">
                   <div className="flex items-center gap-3 mb-4">
                     <div>
                       <h3 className="text-white font-semibold text-sm md:text-lg">{item.name}</h3>

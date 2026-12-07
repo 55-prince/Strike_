@@ -25,7 +25,7 @@ const features = [
 
 export default function Features() {
   return (
-    <section id="features" className="py-20 bg-black text-white px-4">
+    <section id="features" className="py-20 bg-[#0d1117] text-white px-4">
       <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -47,7 +47,7 @@ export default function Features() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: idx * 0.1 }}
-              className="bg-gray-900 p-8 rounded-2xl text-center hover:bg-gray-800 transition border border-gray-800 hover:border-purple-500"
+              className="bg-[#161b22] p-8 rounded-2xl text-center hover:bg-gray-800/80 transition border border-gray-800 hover:border-blue-500"
             >
               <div className="text-5xl mb-6">{feature.icon}</div>
               <h3 className="text-xl font-bold mb-3">{feature.title}</h3>

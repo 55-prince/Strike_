@@ -17,7 +17,7 @@ const infiniteScrollData = [...companies, ...companies, ...companies];
 
 export default function FAANGSection() {
   return (
-    <section id="faang" className="py-20 bg-black text-white px-4 overflow-hidden">
+    <section id="faang" className="py-20 bg-[#0d1117] text-white px-4 overflow-hidden">
       <div className="max-w-7xl mx-auto text-center mb-12">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -25,7 +25,7 @@ export default function FAANGSection() {
           viewport={{ once: true }}
         >
           <h2 className="text-3xl md:text-5xl font-bold mb-6">
-            Get All Premium Questions Asked In <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-500">FAANG Companies</span>
+            Get All Premium Questions Asked In <span className="text-blue-400">FAANG Companies</span>
           </h2>
           <p className="text-gray-400 max-w-2xl mx-auto">
             Master the coding challenges used by the world's top tech companies.
@@ -36,8 +36,8 @@ export default function FAANGSection() {
       {/* Infinite Scroll Container */}
       <div className="relative w-full overflow-hidden">
         {/* Gradient Masks for smooth fade-in/out on edges */}
-        <div className="absolute left-0 top-0 h-full w-32 bg-gradient-to-r from-black to-transparent z-10" />
-        <div className="absolute right-0 top-0 h-full w-32 bg-gradient-to-l from-black to-transparent z-10" />
+        <div className="absolute left-0 top-0 h-full w-32 bg-gradient-to-r from-[#0d1117] to-transparent z-10" />
+        <div className="absolute right-0 top-0 h-full w-32 bg-gradient-to-l from-[#0d1117] to-transparent z-10" />
 
         {/* Animated Track */}
         <motion.div
@@ -69,7 +69,7 @@ export default function FAANGSection() {
 
       {/* CTA Button */}
       <div className="mt-16 text-center">
-        <button className="bg-gradient-to-r from-purple-600 to-blue-600 px-10 py-4 rounded-full font-bold text-lg hover:scale-105 transition transform shadow-lg shadow-purple-900/50">
+        <button className="bg-blue-600 hover:bg-blue-700 px-10 py-4 rounded-full font-bold text-lg hover:scale-105 transition transform shadow-lg shadow-blue-900/40">
           Go Ahead
         </button>
       </div>

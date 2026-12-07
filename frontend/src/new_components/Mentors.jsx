@@ -25,7 +25,7 @@ const mentors = [
 
 export default function Mentors() {
   return (
-    <section id="mentors" className="py-20 bg-black text-white px-4">
+    <section id="mentors" className="py-20 bg-[#0d1117] text-white px-4">
       <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -48,9 +48,9 @@ export default function Mentors() {
               viewport={{ once: true }}
               transition={{ delay: idx * 0.1 }}
               whileHover={{ y: -5 }}
-              className="bg-gray-900 p-6 rounded-2xl text-center border border-gray-800 hover:border-purple-500 transition-all"
+              className="bg-[#161b22] p-6 rounded-2xl text-center border border-gray-800 hover:border-blue-500 transition-all"
             >
-              <div className="w-24 h-24 mx-auto mb-4 rounded-full overflow-hidden border-4 border-purple-500">
+              <div className="w-24 h-24 mx-auto mb-4 rounded-full overflow-hidden border-4 border-blue-500">
                 <img 
                   src={mentor.image} 
                   alt={mentor.name} 
